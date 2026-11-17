@@ -193,7 +193,7 @@ function Get-SearchEnginePackageOutputDirectory {
         [Parameter(Mandatory)][string]$PackageLeaf
     )
 
-    return (Join-Path $ProjectRoot "out\package\$ReleaseId\$PackageLeaf")
+    return (Join-Path $ProjectRoot "out\package\$ReleaseId\$PackageLeaf-$ReleaseId")
 }
 
 function Get-SearchEngineCloudZipName {

@@ -179,8 +179,8 @@ bump-target (он всегда out-of-date), обновляет `.rc` и пер�
 успешной Release-сборки и этих проверок формируются комплекты:
 
 ```text
-out\package\SearchEngineService-x64\
-out\package\SearchEngineService-x86-Windows7\
+out\package\<A.B.C>\SearchEngineService-x64-<A.B.C>\
+out\package\<A.B.C>\SearchEngineService-x86-Windows7-<A.B.C>\
 ```
 
 Современный x64-вариант собирается VS2022/v143 с целью Windows 10. Legacy x86

@@ -50,7 +50,7 @@ ZagEditor --config zag_editor.ini --dict D:\BASES_PRD\EXPORT.INI --no-backup  D:
 
 ```powershell
 cmake --build --preset windows-x64-release --target ZagEditor
-# → out\package\ZagEditor-x64 + Drive ZIP
+# → out\package\<A.B.C>\ZagEditor-x64-<A.B.C> + Drive ZIP
 
 .\scripts\New-ZagEditorPackage.ps1 -Architecture x64
 .\scripts\Build-ZagEditorPackage.ps1 -Architecture x86-modern

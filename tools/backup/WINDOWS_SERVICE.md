@@ -99,8 +99,8 @@ cmake --build --preset windows7-x86-release --target BackupService
   -ConfigPath tools\backup\configs\autopad\Backup.all.json
 ```
 
-Результат: `out/package/BackupService-x64` или
-`out/package/BackupService-x86-Windows7`. На целевом компьютере скопируйте
+Результат: `out/package/<A.B.C>/BackupService-x64-<A.B.C>` или
+`out/package/<A.B.C>/BackupService-x86-Windows7-<A.B.C>`. На целевом компьютере скопируйте
 всю папку, отредактируйте `data\Backup.json`, затем запустите
 `Install-BackupService.bat` от имени администратора.
 

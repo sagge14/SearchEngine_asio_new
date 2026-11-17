@@ -209,7 +209,7 @@ Fresh template по умолчанию хранит каталог докуме�
 Локальный пакет и ZIP на Drive:
 
 ```text
-out\package\<A.B.C>\SearchEngineService-x64\
+out\package\<A.B.C>\SearchEngineService-x64-<A.B.C>\
 Releases\SearchEngineService\<A.B.C>\SearchEngineService-x64-<A.B.C>.zip
 ```
 

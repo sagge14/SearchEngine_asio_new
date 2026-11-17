@@ -367,10 +367,10 @@ if ([string]::IsNullOrWhiteSpace($CloudReleaseId)) {
 }
 
 if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
-    $OutputDirectory = Get-SearchEnginePackageOutputDirectory `
-        -ProjectRoot $projectRoot `
-        -ReleaseId $CloudReleaseId `
-        -PackageLeaf $packageLeaf
+    # The stand deploy tool requires the <service-name>-<year> leaf.
+    $OutputDirectory = Join-Path $projectRoot (
+        "out\package\$CloudReleaseId\$packageLeaf"
+    )
 }
 $OutputDirectory = Resolve-AbsolutePath $OutputDirectory $projectRoot
 if ([IO.Path]::GetFileName($OutputDirectory.TrimEnd('\')) -cne $packageLeaf) {
