@@ -16,6 +16,20 @@ class FakeInstallerConfig
         string mode = Env("SE_INSTALL_TEST_MODE");
         string log = Env("SE_INSTALL_TEST_LOG");
         File.AppendAllText(log, exe + "\t" + String.Join("\t", args) + "\r\n");
+        string failedCommand = "";
+        if (mode == "service-create-failure" && exe == "sc" && command == "create") failedCommand = "sc.exe create";
+        if (mode == "service-create-silent-failure" && exe == "sc" && command == "create") return 5;
+        if (mode == "service-description-failure" && exe == "sc" && command == "description") failedCommand = "sc.exe description";
+        if (mode == "service-actions-failure" && exe == "sc" && command == "failure") failedCommand = "sc.exe failure";
+        if (mode == "service-failureflag-failure" && exe == "sc" && command == "failureflag") failedCommand = "sc.exe failureflag";
+        if (mode == "service-registry-failure" && exe == "reg") failedCommand = "reg.exe add PreshutdownTimeout";
+        if (mode == "service-firewall-failure" && exe == "netsh" && Array.IndexOf(args, "add") >= 0) failedCommand = "netsh.exe advfirewall firewall add rule";
+        if (failedCommand != "") {
+            // Exercise both Windows tools' stdout errors and stderr-only denial.
+            var output = (exe == "reg" || command == "failureflag") ? Console.Error : Console.Out;
+            output.WriteLine("Fixture access denied: " + failedCommand);
+            return 5;
+        }
         if (exe == "fsutil") return mode == "not-admin" ? 1 : 0;
         if (exe == "sc") {
             if (command == "query") {

@@ -147,6 +147,30 @@ try {
                         $failures.Add('Fast installation did not select its mode without a prompt')
                     }
                 }
+            } elseif ($Mode -like 'service-*-failure') {
+                $failedCommands = @{
+                    'service-create-failure' = 'sc.exe create'
+                    'service-create-silent-failure' = 'sc.exe create'
+                    'service-description-failure' = 'sc.exe description'
+                    'service-actions-failure' = 'sc.exe failure'
+                    'service-failureflag-failure' = 'sc.exe failureflag'
+                    'service-registry-failure' = 'reg.exe add PreshutdownTimeout'
+                    'service-firewall-failure' = 'netsh.exe advfirewall firewall add rule'
+                }
+                $failedCommand = $failedCommands[$Mode]
+                if (-not $output.Contains('[' + $failedCommand + '] ERRORLEVEL=5')) {
+                    $failures.Add('Failed command / original exit code was hidden')
+                }
+                if ($Mode -ne 'service-create-silent-failure' -and
+                        -not $output.Contains('Fixture access denied: ' + $failedCommand)) {
+                    $failures.Add('Native error output was hidden')
+                }
+                if ($Mode -eq 'service-create-silent-failure' -and $output.Contains('Fixture access denied:')) {
+                    $failures.Add('Silent failure displayed stale output')
+                }
+                if ($calls.Contains("sc`tstart`t") -or $calls.Contains("SearchEngine`t--initial-update")) {
+                    $failures.Add('Installation continued after service setup failed')
+                }
             } elseif ($calls.Contains("sc`t") -or $calls.Contains("reg`t") -or $calls.Contains("netsh`t")) {
                 $failures.Add('Preflight failure reached service or OS changes')
             }
@@ -164,7 +188,9 @@ try {
     }
     foreach ($mode in @('missing-app','missing-helper','missing-prerequisite','missing-verifier','damaged-package',
             'not-admin','crt-load-failure','instance-helper-failure','missing-year','template-inspect-failure',
-            'unknown-argument','argument-conflict','validate','success','success-none','success-fast-auth','success-fast-none')) {
+            'unknown-argument','argument-conflict','validate','success','success-none','success-fast-auth','success-fast-none',
+            'service-create-failure','service-create-silent-failure','service-description-failure','service-actions-failure',
+            'service-failureflag-failure','service-registry-failure','service-firewall-failure')) {
         Run-Case $mode $false
         Run-Case $mode $true
     }

@@ -395,27 +395,34 @@ goto :REGISTER_SERVICE
 call :UI install.step_register
 call :UI install.localsystem
 if "%REINSTALL%"=="1" goto :CONFIG_EXISTING_SERVICE
-sc.exe create "%SERVICE_NAME%" binPath= "\"%INSTALLED_BIN%\SearchEngine.exe\" --service --service-name \"%SERVICE_NAME%\" --data-dir \"%DATA_DIR%\"" start= delayed-auto DisplayName= "%DISPLAY_NAME%" >nul
+set "SERVICE_SETUP_COMMAND=sc.exe create"
+sc.exe create "%SERVICE_NAME%" binPath= "\"%INSTALLED_BIN%\SearchEngine.exe\" --service --service-name \"%SERVICE_NAME%\" --data-dir \"%DATA_DIR%\"" start= delayed-auto DisplayName= "%DISPLAY_NAME%" > "%HELPER_OUTPUT%" 2>&1
 if errorlevel 1 goto :SERVICE_SETUP_FAILED
 goto :CONFIGURE_SERVICE_COMMON
 
 :CONFIG_EXISTING_SERVICE
-sc.exe config "%SERVICE_NAME%" binPath= "\"%INSTALLED_BIN%\SearchEngine.exe\" --service --service-name \"%SERVICE_NAME%\" --data-dir \"%DATA_DIR%\"" start= delayed-auto DisplayName= "%DISPLAY_NAME%" >nul
+set "SERVICE_SETUP_COMMAND=sc.exe config"
+sc.exe config "%SERVICE_NAME%" binPath= "\"%INSTALLED_BIN%\SearchEngine.exe\" --service --service-name \"%SERVICE_NAME%\" --data-dir \"%DATA_DIR%\"" start= delayed-auto DisplayName= "%DISPLAY_NAME%" > "%HELPER_OUTPUT%" 2>&1
 if errorlevel 1 goto :SERVICE_SETUP_FAILED
 
 :CONFIGURE_SERVICE_COMMON
-sc.exe description "%SERVICE_NAME%" "ASIO search and indexing server; instance=%SERVICE_INSTANCE%" >nul
+set "SERVICE_SETUP_COMMAND=sc.exe description"
+sc.exe description "%SERVICE_NAME%" "ASIO search and indexing server; instance=%SERVICE_INSTANCE%" > "%HELPER_OUTPUT%" 2>&1
 if errorlevel 1 goto :SERVICE_SETUP_FAILED
-sc.exe failure "%SERVICE_NAME%" reset= 86400 actions= restart/60000/restart/60000/restart/300000 >nul
+set "SERVICE_SETUP_COMMAND=sc.exe failure"
+sc.exe failure "%SERVICE_NAME%" reset= 86400 actions= restart/60000/restart/60000/restart/300000 > "%HELPER_OUTPUT%" 2>&1
 if errorlevel 1 goto :SERVICE_SETUP_FAILED
-sc.exe failureflag "%SERVICE_NAME%" 1 >nul
+set "SERVICE_SETUP_COMMAND=sc.exe failureflag"
+sc.exe failureflag "%SERVICE_NAME%" 1 > "%HELPER_OUTPUT%" 2>&1
 if errorlevel 1 goto :SERVICE_SETUP_FAILED
-reg.exe add "HKLM\SYSTEM\CurrentControlSet\Services\%SERVICE_NAME%" /v PreshutdownTimeout /t REG_DWORD /d 180000 /f >nul
+set "SERVICE_SETUP_COMMAND=reg.exe add PreshutdownTimeout"
+reg.exe add "HKLM\SYSTEM\CurrentControlSet\Services\%SERVICE_NAME%" /v PreshutdownTimeout /t REG_DWORD /d 180000 /f > "%HELPER_OUTPUT%" 2>&1
 if errorlevel 1 goto :SERVICE_SETUP_FAILED
 
 call :UI install.step_firewall "%SERVICE_PORT%"
 netsh.exe advfirewall firewall delete rule name="%FIREWALL_RULE%" >nul 2>&1
-netsh.exe advfirewall firewall add rule name="%FIREWALL_RULE%" dir=in action=allow protocol=TCP localport=%SERVICE_PORT% program="%INSTALLED_BIN%\SearchEngine.exe" enable=yes >nul
+set "SERVICE_SETUP_COMMAND=netsh.exe advfirewall firewall add rule"
+netsh.exe advfirewall firewall add rule name="%FIREWALL_RULE%" dir=in action=allow protocol=TCP localport=%SERVICE_PORT% program="%INSTALLED_BIN%\SearchEngine.exe" enable=yes > "%HELPER_OUTPUT%" 2>&1
 if errorlevel 1 goto :SERVICE_SETUP_FAILED
 
 :LOCAL_MACHINE_POST_SETUP
@@ -773,7 +780,11 @@ call :UI install.copy_failed
 goto :ROLLBACK_OR_FAIL
 
 :SERVICE_SETUP_FAILED
+REM Preserve the failing exit code before localized UI or rollback changes it.
+set "SERVICE_SETUP_EXIT=%ERRORLEVEL%"
 call :UI install.service_setup_failed
+echo [%SERVICE_SETUP_COMMAND%] ERRORLEVEL=%SERVICE_SETUP_EXIT%
+if exist "%HELPER_OUTPUT%" type "%HELPER_OUTPUT%"
 goto :ROLLBACK_OR_FAIL
 
 :SERVICE_START_FAILED
