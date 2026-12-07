@@ -46,7 +46,7 @@ public:
     };
 
     explicit mySQLite(const std::string& base_dir);
-    mySQLite(const std::string& base_dir, OpenMode mode);
+    mySQLite(const std::string& base_dir, OpenMode mode, int busyTimeoutMs = 3000);
     ~mySQLite();
 
     void execSql(const std::string& sql);
@@ -83,6 +83,7 @@ private:
     [[noreturn]] void throwQueryError(int sqliteRc, const std::string& sqliteMessage);
 
     OpenMode openMode_{OpenMode::ReadWriteCreate};
+    int busyTimeoutMs_{3000};
 
     /* новый член-состояние курсора */
     const_iterator                cur_{list.cend()};

@@ -1,7 +1,6 @@
 #include "Commands/CommandResult.h"
 #include "Commands/GetTelegaWay/GetTelegaWayCmd.h"
 #include "Commands/GetTelegaWay/TelegaWay.h"
-#include "SQLite/SQLiteConnectionManager.h"
 #include "SQLite/sqlite3.h"
 #include "nlohmann/json.hpp"
 
@@ -11,7 +10,9 @@
 #include <chrono>
 #include <ctime>
 #include <filesystem>
+#include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace
@@ -134,9 +135,6 @@ namespace
 
         void TearDown() override
         {
-            SQLiteConnectionManager::instance().closeConnection(yearDb_.string());
-            SQLiteConnectionManager::instance().closeConnection(baseDb_.string());
-
             TelegaWay::base_way_dir = previousWayDir_;
             TelegaWay::base_f12_dir = previousF12Dir_;
             TelegaWay::work_year = previousYear_;
@@ -271,4 +269,65 @@ TEST_F(TelegaWayCommandResultTest, MissingTabTableReturnsDatabaseSchemaFailed)
     EXPECT_NE(result.error, ErrorCode::CommandExecutionFailed);
     EXPECT_NE(result.diagnostic.find("no such table"), std::string::npos);
     EXPECT_NE(result.diagnostic.find(baseDb_.string()), std::string::npos);
+}
+
+TEST_F(TelegaWayCommandResultTest, ClosesBothDatabaseFilesAfterReading)
+{
+    createYearDatabase(yearDb_, true, true);
+    createBaseDatabase(baseDb_, true, true);
+    GetTelegaWayVhCmd command;
+    ASSERT_TRUE(command.executeResult(bytesOf("100")).succeeded());
+
+    ASSERT_TRUE(fs::remove(yearDb_));
+    ASSERT_TRUE(fs::remove(baseDb_));
+    createYearDatabase(yearDb_, true, false);
+    createBaseDatabase(baseDb_, true, false);
+
+    const auto result = command.executeResult(bytesOf("100"));
+    ASSERT_TRUE(result.succeeded()) << result.diagnostic;
+    EXPECT_TRUE(nh::json::parse(payloadText(result)).empty());
+}
+
+TEST_F(TelegaWayCommandResultTest, ReadsAfterBriefExclusiveLockOnCurrentQueue)
+{
+    createYearDatabase(yearDb_, true, true);
+    createBaseDatabase(baseDb_, true, true);
+    sqlite3* handle = nullptr;
+    const int openResult = sqlite3_open(baseDb_.string().c_str(), &handle);
+    const std::unique_ptr<sqlite3, decltype(&sqlite3_close)> database(handle, sqlite3_close);
+    ASSERT_EQ(openResult, SQLITE_OK);
+    ASSERT_NO_FATAL_FAILURE(executeSql(database.get(), "BEGIN EXCLUSIVE"));
+
+    std::jthread release([handle] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        EXPECT_EQ(sqlite3_exec(handle, "COMMIT", nullptr, nullptr, nullptr), SQLITE_OK);
+    });
+    GetTelegaWayVhCmd command;
+    const auto result = command.executeResult(bytesOf("100"));
+    release.join();
+
+    ASSERT_TRUE(result.succeeded()) << result.diagnostic;
+    const auto json = nh::json::parse(payloadText(result));
+    ASSERT_EQ(json.size(), 2u);
+    EXPECT_EQ(json.at(1).at("kuda"), "L-k:ROOM1");
+}
+
+TEST_F(TelegaWayCommandResultTest, ReportsPersistentLockAndReadsOnNextRequest)
+{
+    createYearDatabase(yearDb_, true, true);
+    sqlite3* handle = nullptr;
+    const int openResult = sqlite3_open(yearDb_.string().c_str(), &handle);
+    const std::unique_ptr<sqlite3, decltype(&sqlite3_close)> database(handle, sqlite3_close);
+    ASSERT_EQ(openResult, SQLITE_OK);
+    ASSERT_NO_FATAL_FAILURE(executeSql(database.get(), "BEGIN EXCLUSIVE"));
+
+    GetTelegaWayVhCmd command;
+    const auto result = command.executeResult(bytesOf("100"));
+    ASSERT_TRUE(result.failed());
+    EXPECT_EQ(result.error, ErrorCode::DatabaseQueryFailed);
+    EXPECT_NE(result.diagnostic.find("database is locked"), std::string::npos);
+    EXPECT_NE(result.diagnostic.find(yearDb_.string()), std::string::npos);
+
+    ASSERT_NO_FATAL_FAILURE(executeSql(database.get(), "COMMIT"));
+    EXPECT_TRUE(command.executeResult(bytesOf("100")).succeeded());
 }

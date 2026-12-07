@@ -89,7 +89,7 @@ TEST(ProductionFilesystemRootsTest, GetOpisBaseUsesCustomYearDbPath)
         "opis-payload");
 }
 
-TEST(ProductionFilesystemRootsTest, CustomF12MissingDbIsDataSourceUnavailable)
+TEST(ProductionFilesystemRootsTest, CustomF12MissingDbIsDatabaseOpenFailed)
 {
     TemporaryDirectory temporary;
     const std::string customDir =
@@ -112,7 +112,8 @@ TEST(ProductionFilesystemRootsTest, CustomF12MissingDbIsDataSourceUnavailable)
     TelegaWay::work_year = previousYear;
 
     ASSERT_TRUE(result.failed());
-    EXPECT_EQ(result.error, ErrorCode::DataSourceUnavailable);
+    EXPECT_EQ(result.error, ErrorCode::DatabaseOpenFailed);
+    EXPECT_NE(result.diagnostic.find(yearDb), std::string::npos);
     EXPECT_FALSE(fs::exists(encoding::utf8_to_path(yearDb)));
     EXPECT_FALSE(fs::exists(encoding::utf8_to_path(baseDb)));
 }

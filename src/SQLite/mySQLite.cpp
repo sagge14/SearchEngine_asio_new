@@ -106,8 +106,9 @@ mySQLite::mySQLite(const std::string& base_dir)
     connect(base_dir);
 }
 
-mySQLite::mySQLite(const std::string& base_dir, OpenMode mode)
+mySQLite::mySQLite(const std::string& base_dir, OpenMode mode, int busyTimeoutMs)
     : openMode_(mode)
+    , busyTimeoutMs_(busyTimeoutMs)
 {
     connect(base_dir);
 }
@@ -142,7 +143,7 @@ void mySQLite::connect(const std::string& base_dir) {
         }
         throw SQLiteOpenError(dir, rc, message);
     }
-    sqlite3_busy_timeout(db, 3000);
+    sqlite3_busy_timeout(db, busyTimeoutMs_);
     if (openMode_ != OpenMode::ReadOnly) {
         sqlite3_exec(db, "PRAGMA journal_mode=OFF;", nullptr, nullptr, nullptr);
     }
