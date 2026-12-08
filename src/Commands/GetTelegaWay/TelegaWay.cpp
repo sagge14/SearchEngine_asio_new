@@ -3,9 +3,12 @@
 //
 
 #include "TelegaWay.h"
-#include "SQLite/SQLiteConnectionManager.h"
+#include "SQLite/mySQLite.h"
+#include <algorithm>
 #include <chrono>
 #include <ctime>
+#include <filesystem>
+#include <thread>
 
 // Вспомогательная функция, чтобы получить текущий год в виде строки
 static std::string getCurrentYear() {
@@ -35,30 +38,70 @@ std::string getCurrentTime() {
     return std::string(buffer);
 }
 
+static std::string escapeSqlLiteral(const std::string& value) {
+    std::string escaped;
+    escaped.reserve(value.size());
+
+    for (const char ch : value) {
+        escaped.push_back(ch);
+        if (ch == '\'')
+            escaped.push_back('\'');
+    }
+
+    return escaped;
+}
+
+static mySQLite::RowList readWayRows(const std::string& path, const std::string& sql)
+{
+    using namespace std::chrono_literals;
+    using Clock = std::chrono::steady_clock;
+    const auto deadline = Clock::now() + 750ms;
+    mySQLite database(path, mySQLite::OpenMode::ReadOnly, 0);
+    for (;;) {
+        try {
+            return database.queryRows(sql);
+        }
+        catch (const SQLiteQueryError& error) {
+            const int primaryCode = error.sqliteRc() & 0xff;
+            const auto now = Clock::now();
+            if ((primaryCode != SQLITE_BUSY && primaryCode != SQLITE_LOCKED) || now >= deadline)
+                throw;
+            std::this_thread::sleep_until(std::min(deadline, now + 40ms));
+        }
+    }
+}
 
 [[maybe_unused]] TelegaWay::TelegaWay(const std::string& num, Telega::TYPE _type) {
 
 
     std::string type_str = _type == Telega::TYPE::VHOD ? "1" : "2";
-    auto condition = "where type = " + type_str + " and number = " + num;
+    const std::string sql_num = "'" + escapeSqlLiteral(num) + "'";
+    auto condition = "where type = " + type_str + " and number = " + sql_num;
 
-    auto db_way = SQLiteConnectionManager::instance().getConnection(base_way_dir);
-    db_way->execSql("select * from way " +  condition);
+    result_way = readWayRows(base_way_dir, "select * from way " + condition);
 
-    if (!db_way->empty())
-        std::copy(db_way->begin(), db_way->end(), std::back_inserter(result_way));
+    // base.db contains only the live F12 queue.  Historical/future server
+    // years must return the yearly way journal without consulting it.
+    if (work_year != getCurrentYear())
+        return;
 
-    const std::string currentYear = getCurrentYear();
+    // The live queue is an optional enrichment source.  Do not let a missing
+    // base.db make the yearly way history unavailable, and never create it.
+    std::error_code existsError;
+    const auto basePath = std::filesystem::u8path(base_f12_dir);
+    if (!std::filesystem::exists(basePath, existsError) && !existsError)
+        return;
 
 
-    condition = "where type = " + type_str + " and number = " + num + " and print = 0";
+    condition =
+        "where type = " + type_str +
+        " and print = '0'"
+        " and (trim(number) = " + sql_num +
+        " or trim(number) = trim(coalesce(Sr, '') || ' ' || " + sql_num + "))"
+        " order by ind desc limit 1";
 
-    auto db_f12 = SQLiteConnectionManager::instance().getConnection(base_way_dir);
-    db_way->execSql("select * from way " +  condition);
-
-    db_f12->execSql( "select * from tab " +  condition);
-
-    if (db_f12->empty())
+    const auto queueRows = readWayRows(base_f12_dir, "select * from tab " + condition);
+    if (queueRows.empty())
         return;
 
     std::map<std::string, std::string> empty_map;
@@ -66,7 +109,7 @@ std::string getCurrentTime() {
     empty_map["number"] = num;
     empty_map["ddate"]   = getCurrentDate();
     empty_map["ttime"]   = getCurrentTime();
-    empty_map["kuda"]   = "L-k:"+ db_f12->getFront().at("GdeSht");
+    empty_map["kuda"]   = "L-k:" + queueRows.front().at("GdeSht");
     empty_map["type"]   = type_str;
     empty_map["ind"]    = "0";
     empty_map["str"]    = "-";
