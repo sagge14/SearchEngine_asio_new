@@ -1,6 +1,7 @@
 SearchEngineService {{ARCHITECTURE}} — переносимый комплект
 Минимальная Windows: {{MINIMUM_WINDOWS}}
-Для SearchEngineService 0.1.99. Редакция 30 октября 2026 года.
+Руководство для полного комплекта SearchEngineService.
+Версию этого комплекта смотрите в package-manifest.json.
 
 Распакуйте и переносите комплект целиком: BAT, app, data, tools,
 prerequisites и tutorials должны оставаться вместе.

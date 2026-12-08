@@ -3,7 +3,8 @@
 Архитектура: {{ARCHITECTURE}}
 Минимальная Windows: {{MINIMUM_WINDOWS}}
 VC++ Runtime: {{VC_REDIST_FILE}}
-Для SearchEngineService 0.1.99. Редакция 30 октября 2026 года.
+Руководство для полного комплекта SearchEngineService.
+Версию этого комплекта смотрите в package-manifest.json.
 
 НОВАЯ УСТАНОВКА
 1. Распакуйте весь комплект на локальный диск. Не запускайте BAT из ZIP.
